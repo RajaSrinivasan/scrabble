@@ -2,7 +2,7 @@ import "./style.css";
 import { registerSW } from "virtual:pwa-register";
 import { isCenter, premium, premiumLabel, SIZE } from "./engine/board";
 import { buildDictionary, formableWords, loadDictionary, type Dictionary } from "./engine/dictionary";
-import { apply, letterSet, playerLetters, type ApplyResult, type GameState } from "./engine/game";
+import { apply, CHOSEN_COUNT, letterSet, playerLetters, type ApplyResult, type GameState } from "./engine/game";
 import { faceScore, letterValue } from "./engine/letters";
 import { judgePlay } from "./engine/play";
 
@@ -193,7 +193,7 @@ function renderSetup(): string {
         <button type="button" class="primary" data-act="start" ${dict ? "" : "disabled"}>${dict ? "Start game" : "Loading word list…"}</button>
         <p class="fine">${ready}${dictError ? ` <button type="button" class="text-btn" data-act="retry-dict">Try again</button>` : ""}</p>
       </section>
-      <p class="rules">Each player is dealt 7 letters, then chooses 7 more. Those 14 never change, and any letter you hold can be played any number of times on every turn. The first word covers the star. Later words have to touch what's there. Scoring matches Scrabble, with 50 extra points for placing 7 or more tiles.</p>
+      <p class="rules">Each player is dealt 7 letters, then chooses 5 more. Those 12 never change, and any letter you hold can be played any number of times on every turn. The first word covers the star. Later words have to touch what's there. Scoring matches Scrabble, with 50 extra points for placing 7 or more tiles.</p>
     </div>`;
 }
 
@@ -212,7 +212,7 @@ function renderChoose(state: GameState): string {
         `<span class="static-tile" aria-label="${letter}, ${letterValue(letter)} points">${letter}<i>${letterValue(letter)}</i></span>`,
     )
     .join("");
-  const chips = Array.from({ length: 7 }, (_, index) => {
+  const chips = Array.from({ length: CHOSEN_COUNT }, (_, index) => {
     const letter = picks[index];
     if (!letter) return `<span class="chip empty" aria-hidden="true">${index + 1}</span>`;
     return `<button type="button" class="chip" data-act="unpick" data-index="${index}" aria-label="Remove ${letter}">${letter}</button>`;
@@ -224,20 +224,20 @@ function renderChoose(state: GameState): string {
         `<button type="button" class="key" data-act="pick" data-letter="${letter}" aria-label="${letter}, ${letterValue(letter)} points"><span>${letter}</span><small>${letterValue(letter)}</small></button>`,
     )
     .join("");
-  const remain = 7 - picks.length;
+  const remain = CHOSEN_COUNT - picks.length;
   return `
     <div class="choose-scroll">
       <header class="brand">
         <div class="mark" aria-hidden="true">S<small>1</small></div>
         <div>
           <h1>${esc(player.name)}</h1>
-          <p class="tagline">Dealt tiles, then 7 of your own</p>
+          <p class="tagline">Dealt tiles, then 5 of your own</p>
         </div>
       </header>
       <p class="control-label">Dealt</p>
       <div class="dealt" aria-label="Dealt letters">${dealt}</div>
       <p class="help">A letter you hold can be used again and again, so a duplicate doesn't add a new one.</p>
-      <p class="control-label">Your 7</p>
+      <p class="control-label">Your 5</p>
       <div class="chips">${chips}</div>
       <div class="alpha">${keys}</div>
     </div>
@@ -457,7 +457,7 @@ function startGame(): void {
 }
 
 function confirmPicks(): void {
-  if (!game || picks.length !== 7) return;
+  if (!game || picks.length !== CHOSEN_COUNT) return;
   commit(apply(game, { type: "confirmLetters", letters: picks }, words()));
 }
 
@@ -605,8 +605,8 @@ app.addEventListener("contextmenu", (event) => {
 
 function pickLetter(letter: string): void {
   if (!/^[A-Z]$/.test(letter)) return;
-  if (picks.length >= 7) {
-    noteOverride = "That's 7 letters. Tap one to remove it.";
+  if (picks.length >= CHOSEN_COUNT) {
+    noteOverride = `That's ${CHOSEN_COUNT} letters. Tap one to remove it.`;
     render();
     return;
   }
@@ -642,7 +642,7 @@ window.addEventListener("keydown", (event) => {
       noteOverride = null;
       render();
       event.preventDefault();
-    } else if (event.key === "Enter" && picks.length === 7) confirmPicks();
+    } else if (event.key === "Enter" && picks.length === CHOSEN_COUNT) confirmPicks();
     return;
   }
   if (game.phase === "handoff" && (event.key === "Enter" || event.key === " ")) {

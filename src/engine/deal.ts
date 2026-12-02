@@ -27,7 +27,11 @@ export function makeBag(): string[] {
   return bag;
 }
 
-/** Seven tiles drawn without replacement, each physical tile equally likely. */
+/**
+ * Seven tiles drawn without replacement, each physical tile equally likely.
+ * This is only the dealt half of a hand. The vowel and word-count re-deal
+ * looks at these seven, not at the five letters the player chooses later.
+ */
 export function drawSeven(rng: Rng): string[] {
   const bag = makeBag();
   for (let i = bag.length - 1; i > 0; i--) {

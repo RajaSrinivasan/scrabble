@@ -1,6 +1,6 @@
 # Scrabblet
 
-Pass-and-play Scrabble on one phone, tablet, or laptop. Each player keeps a fixed rack of 14 letters, and any letter they hold can be played again on every turn. The board, premiums, and scoring are standard Scrabble.
+Pass-and-play Scrabble on one phone, tablet, or laptop. Each player keeps a fixed rack of 12 letters, and any letter they hold can be played again on every turn. The board, premiums, and scoring are standard Scrabble.
 
 This follows the solo game in [Wordgames](https://github.com/RajaSrinivasan/assignments/blob/master/Wordgames.pdf) (Scrabblet): tiles are dealt by Scrabble letter frequency, letters are reusable, and a vowel-heavy hand is dealt again. The anagram lookup uses the prime-number signature from that note (CREEPIE and PRICE both sign as `4089745`).
 
@@ -9,7 +9,7 @@ Play it at [rajasrinivasan.github.io/scrabble](https://rajasrinivasan.github.io/
 ## Play
 
 1. Choose how many people are sharing the device (one is solo) and whether a wrong word costs points.
-2. Each player is dealt 7 letters. They then pick 7 more. A handoff screen hides the next player's letters until they tap.
+2. Each player is dealt 7 letters. They then pick 5 more. A handoff screen hides the next player's letters until they tap.
 3. Tap a letter, then a square, or drag the letter onto the board. The same letter can be placed again. Undo takes back the tiles you have not submitted.
 4. Submit scores every word you formed. End game shows the final scores. New game returns to setup.
 
@@ -20,8 +20,8 @@ The first word must cover the center star. Later words are one continuous row or
 - **No blanks.** A blank that can be reused without limit would spell every word for 0 points, so blanks are left out. Draws use the standard Scrabble counts for A–Z (98 tiles). The odds among those letters match the physical bag.
 - **Wrong-word penalty, on by default.** If the tiles are in a legal shape but any word is not in the dictionary, those tiles come off and the player loses the points the play would have scored, including the 50-point bonus when they placed at least 7 tiles. The turn does not pass. With the penalty off, the play is rejected and the tiles stay.
 - **Bingo.** 50 points for placing 7 or more tiles in one turn. Letter and word premiums apply only to squares newly covered this turn. The center star is a double word.
-- **Dealing.** Seven tiles are drawn without replacement. A hand with more than 3 vowels (A, E, I, O, U — Y counts as a consonant) or fewer than 25 dictionary words is re-dealt, up to 40 times. Words may repeat any letter in the hand. The 7 letters a player chooses afterwards are not re-dealt.
-- **Duplicates.** A letter you hold once may be used any number of times, so a second copy in the 14 does not add a new letter. The rack still shows the dealt 7 and the chosen 7.
+- **Dealing.** Seven tiles are drawn without replacement. That dealt seven is re-dealt when it has more than 3 vowels (A, E, I, O, U — Y counts as a consonant) or can spell fewer than 25 dictionary words, up to 40 times. Words may repeat any letter in the hand. The 5 letters a player chooses afterwards are not re-dealt. The fixed hand is those 12 letters.
+- **Duplicates.** A letter you hold once may be used any number of times, so a second copy in the 12 does not add a new letter. The rack still shows the dealt 7 and the chosen 5.
 
 The word list is the ENABLE list from [redbo/scrabble `dictionary.txt`](https://github.com/redbo/scrabble/blob/master/dictionary.txt). It is bundled, indexed into a `Set` plus a signature map, loaded when the app starts, and precached by the service worker for offline play. **Words** lists what the current rack can spell (face values only).
 

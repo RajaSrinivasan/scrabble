@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, type Action, type GameState } from "../src/engine/game";
+import { apply, playerLetters, type Action, type GameState } from "../src/engine/game";
 import { buildDictionary, type Dictionary } from "../src/engine/dictionary";
 
 const dict: Dictionary = buildDictionary([
@@ -34,7 +34,7 @@ function placeAll(state: GameState, tiles: [number, number, string][]): GameStat
 
 describe("game", () => {
   it("plays a scored opening and a crossing word without reusing old premiums", () => {
-    let state = solo(["A", "T", "H", "O", "E", "L", "S"]);
+    let state = solo(["A", "T", "H", "O", "E"]);
     state = placeAll(state, [
       [7, 7, "A"],
       [7, 8, "T"],
@@ -57,20 +57,33 @@ describe("game", () => {
     expect(state.log.map((entry) => entry.points)).toEqual([4, 14]);
   });
 
-  it("lets one held letter be placed many times, including a bingo", () => {
-    let state = solo(["A", "B", "C", "D", "E", "F", "G"]);
-    state = placeAll(
+  it("fixes the hand at 7 dealt plus 5 chosen and still awards bingo for 7 tiles", () => {
+    const started = apply(null, { type: "start", names: ["Ada"], penalty: true, seed: 4 }, dict);
+    expect(started.state!.players[0].dealt).toHaveLength(7);
+    const tooMany = apply(
+      started.state,
+      { type: "confirmLetters", letters: ["A", "B", "C", "D", "E", "F", "G"] },
+      dict,
+    );
+    expect(tooMany.rejected).toMatch(/exactly 5/);
+    expect(tooMany.state).toBe(started.state);
+
+    const state = solo(["A", "B", "C", "D", "E"]);
+    expect(state.players[0].chosen).toHaveLength(5);
+    expect(playerLetters(state.players[0])).toHaveLength(12);
+    const placed = placeAll(
       state,
       [4, 5, 6, 7, 8, 9, 10].map((col) => [7, col, "A"]),
     );
-    const submitted = apply(state, { type: "submit" }, dict);
+    const submitted = apply(placed, { type: "submit" }, dict);
     expect(submitted.rejected).toBeUndefined();
     expect(submitted.state!.players[0].score).toBe(64);
     expect(submitted.state!.log[0].bingo).toBe(true);
+    expect(submitted.state!.players[0].chosen).toEqual(["A", "B", "C", "D", "E"]);
   });
 
   it("charges the would-be score for an unknown word and keeps the turn", () => {
-    let state = solo(["Q", "Z", "A", "T", "E", "L", "S"], true);
+    let state = solo(["Q", "Z", "A", "T", "E"], true);
     state = placeAll(state, [
       [7, 7, "Q"],
       [7, 8, "Z"],
@@ -86,7 +99,7 @@ describe("game", () => {
     expect(penalised.state!.board[7][7]).toBeNull();
     expect(penalised.state!.log[0].penalty).toBe(true);
 
-    const clean = solo(["Q", "Z", "A", "T", "E", "L", "S"], false, 2);
+    const clean = solo(["Q", "Z", "A", "T", "E"], false, 2);
     const placed = placeAll(clean, [
       [7, 7, "Q"],
       [7, 8, "Z"],
@@ -99,7 +112,7 @@ describe("game", () => {
   });
 
   it("rejects illegal shapes without changing the board or the score", () => {
-    const state = solo(["A", "T", "H", "O", "E", "L", "S"]);
+    const state = solo(["A", "T", "H", "O", "E"]);
     const placed = placeAll(state, [
       [0, 0, "A"],
       [0, 1, "T"],
@@ -111,7 +124,7 @@ describe("game", () => {
   });
 
   it("undoes only the unsubmitted placement", () => {
-    let state = solo(["A", "T", "H", "O", "E", "L", "S"]);
+    let state = solo(["A", "T", "H", "O", "E"]);
     state = placeAll(state, [
       [7, 7, "A"],
       [7, 8, "T"],
@@ -124,14 +137,14 @@ describe("game", () => {
   });
 
   it("refuses a letter the player does not hold", () => {
-    const state = solo(["A", "T", "H", "O", "E", "L", "S"]);
+    const state = solo(["A", "T", "H", "O", "E"]);
     const refused = apply(state, { type: "place", row: 7, col: 7, letter: "Q" }, dict);
     expect(refused.rejected).toMatch(/not one of your letters/);
     expect(refused.state).toBe(state);
   });
 
   it("passes without scoring and rotates any number of players through a handoff", () => {
-    const passed = apply(solo(["A", "T", "H", "O", "E", "L", "S"]), { type: "pass" }, dict);
+    const passed = apply(solo(["A", "T", "H", "O", "E"]), { type: "pass" }, dict);
     expect(passed.state!.players[0].score).toBe(0);
     expect(passed.state!.phase).toBe("play");
     expect(passed.state!.note).toMatch(/passed/);
@@ -143,7 +156,7 @@ describe("game", () => {
     );
     expect(started.state!.players).toHaveLength(5);
     let state = started.state!;
-    const picks = ["A", "B", "C", "D", "E", "F", "G"];
+    const picks = ["A", "B", "C", "D", "E"];
     for (let player = 0; player < 5; player++) {
       if (state.phase === "handoff") {
         state = apply(state, { type: "acknowledge" }, dict).state!;
@@ -177,7 +190,7 @@ describe("game", () => {
   it("replays a JSON action log into the same score", () => {
     const actions: Action[] = [
       { type: "start", names: ["Ada"], penalty: true, seed: 9 },
-      { type: "confirmLetters", letters: ["A", "T", "H", "O", "E", "L", "S"] },
+      { type: "confirmLetters", letters: ["A", "T", "H", "O", "E"] },
       { type: "place", row: 7, col: 7, letter: "A" },
       { type: "place", row: 7, col: 8, letter: "T" },
       { type: "submit" },
@@ -202,7 +215,7 @@ describe("game", () => {
   });
 
   it("ends when asked and then refuses further plays", () => {
-    const state = solo(["A", "T", "H", "O", "E", "L", "S"]);
+    const state = solo(["A", "T", "H", "O", "E"]);
     const ended = apply(state, { type: "end" }, dict);
     expect(ended.state!.phase).toBe("ended");
     const after = apply(ended.state, { type: "place", row: 7, col: 7, letter: "A" }, dict);

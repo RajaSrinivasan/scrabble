@@ -10,11 +10,16 @@ import { judgePlay, type Placement, type ScoredWord } from "./play";
  * touch the network, the DOM, or the clock. Dealing is fixed by `seed`.
  */
 
+/** Letters drawn from the bag. The vowel and word-count re-deal applies only to these. */
+export const DEALT_COUNT = 7;
+/** Letters the player picks. They are not re-dealt. A hand is dealt plus chosen. */
+export const CHOSEN_COUNT = 5;
+
 export interface Player {
   name: string;
   /** Seven letters drawn from the weighted bag. Fixed for the game. */
   dealt: string[];
-  /** Seven letters the player chose. Null until they confirm. */
+  /** Five letters the player chose. Null until they confirm. */
   chosen: string[] | null;
   score: number;
 }
@@ -141,7 +146,7 @@ function start(action: Extract<Action, { type: "start" }>, dict: Dictionary): Ap
     pending: [],
     penalty: action.penalty,
     seed: action.seed >>> 0,
-    note: `${players[0].name}, pick 7 more letters. Your dealt tiles stay as they are.`,
+    note: `${players[0].name}, pick ${CHOSEN_COUNT} more letters. Your dealt tiles stay as they are.`,
     lastCells: [],
     log: [],
     turn: 1,
@@ -166,8 +171,8 @@ export function apply(state: GameState | null, action: Action, dict: Dictionary)
     case "confirmLetters": {
       if (state.phase !== "choose") return reject(state, "Letters are already chosen.");
       const letters = action.letters.map((letter) => letter.toUpperCase());
-      if (letters.length !== 7 || letters.some((letter) => !isLetter(letter))) {
-        return reject(state, "Choose exactly 7 letters, A to Z.");
+      if (letters.length !== CHOSEN_COUNT || letters.some((letter) => !isLetter(letter))) {
+        return reject(state, `Choose exactly ${CHOSEN_COUNT} letters, A to Z.`);
       }
       const next = fresh(state);
       next.players[next.current].chosen = letters;
@@ -180,7 +185,7 @@ export function apply(state: GameState | null, action: Action, dict: Dictionary)
       next.phase = next.handoff === "choose" ? "choose" : "play";
       next.handoff = null;
       if (next.phase === "choose") {
-        next.note = `${next.players[next.current].name}, pick 7 more letters.`;
+        next.note = `${next.players[next.current].name}, pick ${CHOSEN_COUNT} more letters.`;
       }
       return { state: next };
     }
