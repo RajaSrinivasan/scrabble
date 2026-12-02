@@ -175,6 +175,7 @@ button:focus-visible, .sq:focus-visible, input:focus-visible {
   gap: 4px;
 }
 .dealt, .chips, .alpha, .rack { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.chips { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 .static-tile, .chip, .key, .tile-btn {
   position: relative;
@@ -544,7 +545,7 @@ button:focus-visible, .sq:focus-visible, input:focus-visible {
 }
 
 @media (max-height: 520px) {
-  .rack { grid-template-columns: repeat(14, minmax(0, 1fr)); width: min(100%, 760px); }
+  .rack { grid-template-columns: repeat(12, minmax(0, 1fr)); width: min(100%, 760px); }
   .tile-btn { height: 40px; }
   .rack-legend, .tagline { display: none; }
   .play-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
