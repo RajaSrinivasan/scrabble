@@ -61,7 +61,41 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 h1, h2, p { margin: 0; }
 
-.brand { display: flex; gap: 12px; align-items: center; }
+.brand { display: flex; gap: 12px; align-items: center; width: 100%; }
+.menu-btn {
+  margin-left: auto;
+  flex: 0 0 auto;
+  min-height: 36px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.update-banner {
+  flex: 0 0 auto;
+  width: min(100%, 720px);
+  margin: 0 auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-strong);
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+.version {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.handoff-tools { align-self: stretch; display: flex; }
+.results .play-row h2 { flex: 1; margin: 0; }
 .mark {
   width: 44px;
   height: 48px;

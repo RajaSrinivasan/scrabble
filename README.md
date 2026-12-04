@@ -43,4 +43,4 @@ npm run dev
 
 The dev server uses base path `/scrabble/`, so open `http://localhost:5173/scrabble/`. `npm run build` typechecks and writes `dist/`. `npm test` covers scoring, placement, dealing, the dictionary signature, and turn order.
 
-GitHub Actions runs the tests and the build on pull requests. Pushes to `main` also deploy with `actions/upload-pages-artifact` and `actions/deploy-pages`. The service worker uses `skipWaiting` and `clientsClaim` with a versioned cache (`scrabblet-v1`) and reloads itself when a new one activates.
+GitHub Actions runs the tests and the build on pull requests. Pushes to `main` also deploy with `actions/upload-pages-artifact` and `actions/deploy-pages`. The service worker uses `skipWaiting` and `clientsClaim` with a versioned cache (`scrabblet-v2`). The App menu’s Update app button checks for a new build, clears this app’s Cache Storage entries, and reloads. It does not clear localStorage, so a game in progress stays. When a new service worker is detected, a banner offers the same refresh.
