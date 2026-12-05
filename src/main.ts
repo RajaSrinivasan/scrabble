@@ -5,16 +5,58 @@ import { buildDictionary, formableWords, loadDictionary, type Dictionary } from 
 import { apply, CHOSEN_COUNT, letterSet, playerLetters, type ApplyResult, type GameState } from "./engine/game";
 import { faceScore, letterValue } from "./engine/letters";
 import { judgePlay } from "./engine/play";
+import { APP_VERSION, refreshInstalledApp } from "./update-app";
+
+const UPDATED_FLAG = "scrabblet-just-updated";
+let swRegistration: ServiceWorkerRegistration | undefined;
+let updateAvailable = false;
+let menuOpen = false;
+let updateStatus: "idle" | "checking" | "current" | "updated" = "idle";
+let updateError = "";
+
+try {
+  const params = new URL(location.href);
+  if (params.searchParams.has("scrabblet_reload")) {
+    params.searchParams.delete("scrabblet_reload");
+    history.replaceState(null, "", params.pathname + params.search + params.hash);
+  }
+  if (sessionStorage.getItem(UPDATED_FLAG) === "1") {
+    sessionStorage.removeItem(UPDATED_FLAG);
+    updateStatus = "updated";
+  }
+} catch {
+  /* sessionStorage can be blocked; the game itself uses localStorage. */
+}
+
+function noteIncomingWorker(registration: ServiceWorkerRegistration): void {
+  const worker = registration.installing ?? registration.waiting;
+  if (!worker || !navigator.serviceWorker.controller) return;
+  const mark = () => {
+    if (worker.state === "installed" || worker.state === "activated") {
+      updateAvailable = true;
+      render();
+    }
+  };
+  if (worker.state === "installed" || worker.state === "activated") mark();
+  else worker.addEventListener("statechange", mark);
+}
 
 if (import.meta.env.PROD) {
   registerSW({
     immediate: true,
+    onNeedReload() {
+      updateAvailable = true;
+      render();
+    },
     onRegisteredSW(_url, registration) {
       if (!registration) return;
+      swRegistration = registration;
+      noteIncomingWorker(registration);
       const refresh = () => {
         registration.update().catch(() => {});
       };
       refresh();
+      registration.addEventListener("updatefound", () => noteIncomingWorker(registration));
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") refresh();
       });
@@ -58,6 +100,117 @@ interface Drag {
 let drag: Drag | null = null;
 let ignoreClick = false;
 const emptyDictionary = buildDictionary([]);
+
+function menuButton(): string {
+  return `<button type="button" class="menu-btn" data-act="menu" aria-haspopup="dialog" aria-expanded="${menuOpen}">App</button>`;
+}
+
+function updateMessage(): string {
+  if (updateError) return updateError;
+  if (updateStatus === "checking") return "Checking for update…";
+  if (updateStatus === "updated") return "Updated!";
+  if (updateStatus === "current") return "You already have the latest version";
+  return "";
+}
+
+function renderUpdateBanner(): string {
+  if (!updateAvailable) return "";
+  return `<button type="button" class="update-banner" data-act="update-app">Update available – tap to refresh</button>`;
+}
+
+function renderMenu(): string {
+  if (!menuOpen) return "";
+  const message = updateMessage();
+  return `
+    <div class="modal-back" data-act="close-menu">
+      <div class="modal app-menu" role="dialog" aria-modal="true" aria-labelledby="app-menu-title" data-act="modal-stop">
+        <h2 id="app-menu-title">App</h2>
+        <p class="version">Version ${APP_VERSION}</p>
+        <p class="help">Fetches the latest copy from GitHub Pages. A game in progress stays on this device.</p>
+        <p class="note ${updateError ? "warn" : ""}" aria-live="polite">${esc(message)}</p>
+        <div class="modal-actions">
+          <button type="button" class="text-btn" data-act="close-menu">Close</button>
+          <button type="button" class="text-btn primary" data-act="update-app" ${updateStatus === "checking" ? "disabled" : ""}>Update app</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function runAppUpdate(): Promise<void> {
+  if (updateStatus === "checking") return;
+  updateError = "";
+  updateStatus = "checking";
+  menuOpen = true;
+  render();
+  try {
+    const result = await refreshInstalledApp(
+      {
+        getRegistration: async () => {
+          if (swRegistration) return swRegistration;
+          if (!("serviceWorker" in navigator)) return null;
+          return (await navigator.serviceWorker.getRegistration()) ?? null;
+        },
+        update: (registration) => detectIncomingWorker(registration),
+        cacheKeys: () => caches.keys(),
+        deleteCache: async (key) => {
+          await caches.delete(key);
+        },
+        skipWaiting: (worker) => {
+          worker.postMessage({ type: "SKIP_WAITING" });
+        },
+        unregister: async (registration) => {
+          await registration.unregister();
+        },
+        rememberUpdate: () => {
+          sessionStorage.setItem(UPDATED_FLAG, "1");
+        },
+        reload: () => {
+          const url = new URL(location.href);
+          url.searchParams.set("scrabblet_reload", String(Date.now()));
+          location.replace(url.href);
+        },
+      },
+      updateAvailable,
+    );
+    if (result === "current") {
+      updateStatus = "current";
+      updateAvailable = false;
+      render();
+    }
+  } catch {
+    updateStatus = "idle";
+    updateError = "Couldn't check for an update.";
+    render();
+  }
+}
+
+function detectIncomingWorker(registration: ServiceWorkerRegistration): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let found = Boolean(registration.waiting || registration.installing);
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    registration.addEventListener(
+      "updatefound",
+      () => {
+        found = true;
+      },
+      { once: true },
+    );
+    registration.update().then(
+      () => {
+        if (found || registration.waiting || registration.installing) finish(true);
+        else window.setTimeout(() => finish(found || Boolean(registration.waiting || registration.installing)), 400);
+      },
+      (error: unknown) => {
+        if (!settled) reject(error);
+      },
+    );
+  });
+}
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -150,7 +303,8 @@ function render(): void {
   const phase = game?.phase ?? "setup";
   app.className = `app ${game ? phase : "setup"}`;
   app.dataset.phase = game ? phase : "setup";
-  app.innerHTML = (game ? renderGame(game) : renderSetup()) + (modal ? renderModal() : "");
+  app.innerHTML =
+    renderUpdateBanner() + (game ? renderGame(game) : renderSetup()) + renderMenu() + (modal ? renderModal() : "");
   captureSetup = true;
   if (filterFocused) {
     const input = document.querySelector<HTMLInputElement>("#hint-filter");
@@ -176,6 +330,7 @@ function renderSetup(): string {
           <h1>Scrabblet</h1>
           <p class="tagline">Reusable letters on a shared board</p>
         </div>
+        ${menuButton()}
       </header>
       <section class="panel">
         <div class="control-label">Players</div>
@@ -233,6 +388,7 @@ function renderChoose(state: GameState): string {
           <h1>${esc(player.name)}</h1>
           <p class="tagline">Dealt tiles, then 5 of your own</p>
         </div>
+        ${menuButton()}
       </header>
       <p class="control-label">Dealt</p>
       <div class="dealt" aria-label="Dealt letters">${dealt}</div>
@@ -254,6 +410,7 @@ function renderHandoff(state: GameState): string {
   const verb = state.handoff === "choose" ? "choose your letters" : "show my letters";
   return `
     <section class="handoff">
+      <div class="handoff-tools">${menuButton()}</div>
       <p class="eyebrow">Pass the device</p>
       <h2>${esc(player.name)}</h2>
       <p class="help">${esc(state.note)}</p>
@@ -289,6 +446,7 @@ function renderPlay(state: GameState): string {
       <div class="play-row">
         <div class="score-strip" aria-label="Scores">${scores}</div>
         <span class="pill ${state.penalty ? "" : "off"}">${state.penalty ? "Penalty" : "No penalty"}</span>
+        ${menuButton()}
       </div>
       <p class="note ${noteOverride ? "warn" : ""}" aria-live="polite" title="${esc(note)}">${esc(note)}</p>
       <div class="play-actions">
@@ -401,7 +559,7 @@ function renderEnded(state: GameState): string {
   const plays = state.log.filter((entry) => !entry.pass).length;
   return `
     <section class="results">
-      <h2>${title}</h2>
+      <div class="play-row"><h2>${title}</h2>${menuButton()}</div>
       <ol>${rows}</ol>
       <p class="log-line">${plays} scoring ${plays === 1 ? "play" : "plays"}.</p>
       <button type="button" class="primary" data-act="new">New game</button>
@@ -540,6 +698,14 @@ app.addEventListener("click", (event) => {
     const action = modal?.onConfirm;
     modal = null;
     action?.();
+  } else if (act === "menu") {
+    menuOpen = true;
+    render();
+  } else if (act === "close-menu") {
+    menuOpen = false;
+    render();
+  } else if (act === "update-app") {
+    void runAppUpdate();
   }
 });
 

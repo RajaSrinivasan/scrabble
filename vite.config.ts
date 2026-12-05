@@ -43,7 +43,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        cacheId: "scrabblet-v1",
+        cacheId: "scrabblet-v2",
       },
     }),
   ],
